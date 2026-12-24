@@ -38,8 +38,21 @@ local ShopConfig = {
 	REWARD_PER_ORDER = 10,
 	CUSTOMER_RESPAWN_DELAY = 2,
 	PROMPT_COOLDOWN = 0.25,
+	DAY_DURATION_SECONDS = 10,
+	DAY_ONE_BILL = 30,
+	BILL_INCREMENT_PER_DAY = 10,
+	TRY_AGAIN_REMOTE_NAME = "TryAgainRequest",
+	TRY_AGAIN_COOLDOWN = 0.5,
 	FLAVORS = FLAVORS,
 }
+
+function ShopConfig.getBillForDay(dayNumber: number): number
+	if typeof(dayNumber) ~= "number" or dayNumber ~= dayNumber or dayNumber == math.huge then
+		return ShopConfig.DAY_ONE_BILL
+	end
+	local safeDay = math.max(1, math.floor(dayNumber))
+	return ShopConfig.DAY_ONE_BILL + (safeDay - 1) * ShopConfig.BILL_INCREMENT_PER_DAY
+end
 
 function ShopConfig.getFlavorById(flavorId: string): FlavorDefinition?
 	if typeof(flavorId) ~= "string" then

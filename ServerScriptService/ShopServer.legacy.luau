@@ -14,9 +14,11 @@ local ShopConfig = require(ReplicatedStorage:WaitForChild("ShopConfig"))
 local TeamMoneyService = require(ServerScriptService:WaitForChild("TeamMoneyService"))
 local HeldScoopService = require(ServerScriptService:WaitForChild("HeldScoopService"))
 local CustomerService = require(ServerScriptService:WaitForChild("CustomerService"))
+local DayService = require(ServerScriptService:WaitForChild("DayService"))
 
 ----- Variables -----
 local lastPromptTime: { [Player]: number } = {}
+local lastTryAgainTime: { [Player]: number } = {}
 local messageSequence: { [Player]: number } = {}
 
 ----- Private Functions -----
@@ -38,7 +40,7 @@ local function setPlayerMessage(player: Player, message: string)
 end
 
 local function onServeTriggered(player: Player)
-	if isRateLimited(player) then
+	if DayService.isGameOver() or isRateLimited(player) then
 		return
 	end
 
@@ -86,7 +88,7 @@ local function connectTubPrompts()
 			local flavorIdAttr = if parent then parent:GetAttribute("FlavorId") else nil
 			if typeof(flavorIdAttr) == "string" and ShopConfig.getFlavorById(flavorIdAttr) then
 				descendant.Triggered:Connect(function(player: Player)
-					if isRateLimited(player) then
+					if DayService.isGameOver() or isRateLimited(player) then
 						return
 					end
 					local success = HeldScoopService.setScoop(player, flavorIdAttr)
@@ -103,14 +105,53 @@ local function connectTubPrompts()
 	end
 end
 
+local function onDayReset()
+	for _, player in Players:GetPlayers() do
+		HeldScoopService.clearScoop(player)
+		setPlayerMessage(player, "Restarted at Day 1")
+	end
+	CustomerService.spawnCustomer()
+end
+
+local function setupTryAgainRemote()
+	local existing = ReplicatedStorage:FindFirstChild(ShopConfig.TRY_AGAIN_REMOTE_NAME)
+	local remote: RemoteEvent
+	if existing and existing:IsA("RemoteEvent") then
+		remote = existing
+	else
+		remote = Instance.new("RemoteEvent")
+		remote.Name = ShopConfig.TRY_AGAIN_REMOTE_NAME
+		remote.Parent = ReplicatedStorage
+	end
+
+	remote.OnServerEvent:Connect(function(player: Player)
+		local now = os.clock()
+		local previous = lastTryAgainTime[player]
+		if previous and (now - previous) < ShopConfig.TRY_AGAIN_COOLDOWN then
+			return
+		end
+		lastTryAgainTime[player] = now
+
+		if not DayService.isGameOver() then
+			return
+		end
+
+		DayService.requestTryAgain()
+	end)
+end
+
 ----- Initialization -----
 TeamMoneyService.init()
 CustomerService.setServeHandler(onServeTriggered)
+DayService.setResetHandler(onDayReset)
+setupTryAgainRemote()
 connectTubPrompts()
 CustomerService.spawnCustomer()
+DayService.start()
 
 Players.PlayerRemoving:Connect(function(player: Player)
 	lastPromptTime[player] = nil
+	lastTryAgainTime[player] = nil
 	messageSequence[player] = nil
 	HeldScoopService.cleanupPlayer(player)
 end)

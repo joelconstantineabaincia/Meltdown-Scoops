@@ -36,7 +36,7 @@ function ShopHudController.init()
 	local moneyFrame = Instance.new("Frame")
 	moneyFrame.Name = "MoneyFrame"
 	moneyFrame.Size = UDim2.fromOffset(220, 48)
-	moneyFrame.Position = UDim2.new(0.5, -110, 0, 16)
+	moneyFrame.Position = UDim2.new(0.5, -230, 0, 16)
 	moneyFrame.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
 	moneyFrame.BackgroundTransparency = 0.15
 	moneyFrame.BorderSizePixel = 0
@@ -55,6 +55,140 @@ function ShopHudController.init()
 	moneyLabel.TextSize = 24
 	moneyLabel.Text = "Team Money: $0"
 	moneyLabel.Parent = moneyFrame
+
+	-- Day & timer badge (top center, right of money)
+	local dayFrame = Instance.new("Frame")
+	dayFrame.Name = "DayFrame"
+	dayFrame.Size = UDim2.fromOffset(220, 48)
+	dayFrame.Position = UDim2.new(0.5, 10, 0, 16)
+	dayFrame.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
+	dayFrame.BackgroundTransparency = 0.15
+	dayFrame.BorderSizePixel = 0
+	dayFrame.Parent = screenGui
+
+	local dayCorner = Instance.new("UICorner")
+	dayCorner.CornerRadius = UDim.new(0, 14)
+	dayCorner.Parent = dayFrame
+
+	local dayLabel = Instance.new("TextLabel")
+	dayLabel.Name = "DayLabel"
+	dayLabel.Size = UDim2.new(1, -12, 0, 28)
+	dayLabel.Position = UDim2.new(0, 6, 0, 2)
+	dayLabel.BackgroundTransparency = 1
+	dayLabel.TextColor3 = Color3.fromRGB(255, 224, 130)
+	dayLabel.Font = Enum.Font.FredokaOne
+	dayLabel.TextSize = 20
+	dayLabel.Text = "Day 1  •  2:00"
+	dayLabel.Parent = dayFrame
+
+	local billLabel = Instance.new("TextLabel")
+	billLabel.Name = "BillLabel"
+	billLabel.Size = UDim2.new(1, -12, 0, 16)
+	billLabel.Position = UDim2.new(0, 6, 0, 28)
+	billLabel.BackgroundTransparency = 1
+	billLabel.TextColor3 = Color3.fromRGB(220, 225, 235)
+	billLabel.Font = Enum.Font.GothamBold
+	billLabel.TextSize = 12
+	billLabel.Text = "Bill: $30"
+	billLabel.Parent = dayFrame
+
+	-- Full-screen Game Over overlay (hidden during normal play)
+	local gameOverFrame = Instance.new("Frame")
+	gameOverFrame.Name = "GameOverFrame"
+	gameOverFrame.Size = UDim2.fromScale(1, 1)
+	gameOverFrame.BackgroundColor3 = Color3.fromRGB(16, 12, 20)
+	gameOverFrame.BackgroundTransparency = 0.12
+	gameOverFrame.BorderSizePixel = 0
+	gameOverFrame.Active = true
+	gameOverFrame.Visible = false
+	gameOverFrame.ZIndex = 10
+	gameOverFrame.Parent = screenGui
+
+	local gameOverCard = Instance.new("Frame")
+	gameOverCard.Name = "GameOverCard"
+	gameOverCard.Size = UDim2.fromOffset(380, 290)
+	gameOverCard.Position = UDim2.new(0.5, -190, 0.5, -145)
+	gameOverCard.BackgroundColor3 = Color3.fromRGB(30, 32, 44)
+	gameOverCard.BorderSizePixel = 0
+	gameOverCard.ZIndex = 11
+	gameOverCard.Parent = gameOverFrame
+
+	local cardCorner = Instance.new("UICorner")
+	cardCorner.CornerRadius = UDim.new(0, 18)
+	cardCorner.Parent = gameOverCard
+
+	local cardStroke = Instance.new("UIStroke")
+	cardStroke.Color = Color3.fromRGB(255, 100, 110)
+	cardStroke.Thickness = 2
+	cardStroke.Parent = gameOverCard
+
+	local gameOverTitle = Instance.new("TextLabel")
+	gameOverTitle.Name = "GameOverTitle"
+	gameOverTitle.Size = UDim2.new(1, -24, 0, 56)
+	gameOverTitle.Position = UDim2.new(0, 12, 0, 20)
+	gameOverTitle.BackgroundTransparency = 1
+	gameOverTitle.Text = "GAME OVER"
+	gameOverTitle.TextColor3 = Color3.fromRGB(255, 100, 110)
+	gameOverTitle.TextStrokeColor3 = Color3.fromRGB(20, 10, 15)
+	gameOverTitle.TextStrokeTransparency = 0.1
+	gameOverTitle.Font = Enum.Font.FredokaOne
+	gameOverTitle.TextSize = 44
+	gameOverTitle.ZIndex = 12
+	gameOverTitle.Parent = gameOverCard
+
+	local gameOverDayLabel = Instance.new("TextLabel")
+	gameOverDayLabel.Name = "GameOverDayLabel"
+	gameOverDayLabel.Size = UDim2.new(1, -32, 0, 30)
+	gameOverDayLabel.Position = UDim2.new(0, 16, 0, 90)
+	gameOverDayLabel.BackgroundTransparency = 1
+	gameOverDayLabel.Text = "Day Reached: Day 1"
+	gameOverDayLabel.TextColor3 = Color3.fromRGB(255, 224, 130)
+	gameOverDayLabel.Font = Enum.Font.GothamBold
+	gameOverDayLabel.TextSize = 20
+	gameOverDayLabel.ZIndex = 12
+	gameOverDayLabel.Parent = gameOverCard
+
+	local gameOverMoneyLabel = Instance.new("TextLabel")
+	gameOverMoneyLabel.Name = "GameOverMoneyLabel"
+	gameOverMoneyLabel.Size = UDim2.new(1, -32, 0, 30)
+	gameOverMoneyLabel.Position = UDim2.new(0, 16, 0, 124)
+	gameOverMoneyLabel.BackgroundTransparency = 1
+	gameOverMoneyLabel.Text = "Team Money: $0"
+	gameOverMoneyLabel.TextColor3 = Color3.fromRGB(130, 240, 155)
+	gameOverMoneyLabel.Font = Enum.Font.GothamBold
+	gameOverMoneyLabel.TextSize = 20
+	gameOverMoneyLabel.ZIndex = 12
+	gameOverMoneyLabel.Parent = gameOverCard
+
+	local gameOverBillLabel = Instance.new("TextLabel")
+	gameOverBillLabel.Name = "GameOverBillLabel"
+	gameOverBillLabel.Size = UDim2.new(1, -32, 0, 30)
+	gameOverBillLabel.Position = UDim2.new(0, 16, 0, 158)
+	gameOverBillLabel.BackgroundTransparency = 1
+	gameOverBillLabel.Text = "Bill Due: $30"
+	gameOverBillLabel.TextColor3 = Color3.fromRGB(255, 165, 165)
+	gameOverBillLabel.Font = Enum.Font.GothamBold
+	gameOverBillLabel.TextSize = 20
+	gameOverBillLabel.ZIndex = 12
+	gameOverBillLabel.Parent = gameOverCard
+
+	local tryAgainButton = Instance.new("TextButton")
+	tryAgainButton.Name = "TryAgainButton"
+	tryAgainButton.Size = UDim2.fromOffset(200, 48)
+	tryAgainButton.Position = UDim2.new(0.5, -100, 1, -68)
+	tryAgainButton.BackgroundColor3 = Color3.fromRGB(85, 200, 125)
+	tryAgainButton.BorderSizePixel = 0
+	tryAgainButton.Text = "Try Again"
+	tryAgainButton.TextColor3 = Color3.fromRGB(18, 28, 20)
+	tryAgainButton.Font = Enum.Font.FredokaOne
+	tryAgainButton.TextSize = 24
+	tryAgainButton.AutoButtonColor = true
+	tryAgainButton.ZIndex = 12
+	tryAgainButton.Parent = gameOverCard
+
+	local buttonCorner = Instance.new("UICorner")
+	buttonCorner.CornerRadius = UDim.new(0, 12)
+	buttonCorner.Parent = tryAgainButton
 
 	-- Held scoop badge (bottom center)
 	local holdFrame = Instance.new("Frame")
@@ -128,25 +262,90 @@ function ShopHudController.init()
 		swatch.BackgroundColor3 = Color3.fromRGB(90, 95, 110)
 	end
 
-	local function showFeedback()
-		local msg = localPlayer:GetAttribute("ShopMessage")
-		if typeof(msg) ~= "string" or msg == "" then
-			return
-		end
+	local function showTemporaryMessage(msg: string)
 		messageLabel.Text = msg
 		if hideMessageThread then
 			task.cancel(hideMessageThread)
 		end
-		hideMessageThread = task.delay(1.8, function()
+		hideMessageThread = task.delay(2.2, function()
 			messageLabel.Text = ""
 			hideMessageThread = nil
 		end)
 	end
 
+	local function refreshDay()
+		local dayValue = ReplicatedStorage:GetAttribute("CurrentDay")
+		local day = if typeof(dayValue) == "number" then math.max(1, math.floor(dayValue)) else 1
+
+		local timeValue = ReplicatedStorage:GetAttribute("DayTimeLeft")
+		local seconds = if typeof(timeValue) == "number" then math.max(0, math.floor(timeValue)) else ShopConfig.DAY_DURATION_SECONDS
+		local minutes = math.floor(seconds / 60)
+		local remSeconds = seconds % 60
+		dayLabel.Text = string.format("Day %d  •  %d:%02d", day, minutes, remSeconds)
+
+		local billValue = ReplicatedStorage:GetAttribute("DayBill")
+		local bill = if typeof(billValue) == "number" then billValue else ShopConfig.getBillForDay(day)
+		billLabel.Text = "Bill: $" .. tostring(bill)
+	end
+
+	local function refreshGameOver()
+		local isOver = ReplicatedStorage:GetAttribute("GameOver") == true
+		gameOverFrame.Visible = isOver
+		if isOver then
+			local dayReached = ReplicatedStorage:GetAttribute("GameOverDay")
+			local moneyAtEnd = ReplicatedStorage:GetAttribute("GameOverMoney")
+			local billDue = ReplicatedStorage:GetAttribute("GameOverBill")
+
+			local dayNum = if typeof(dayReached) == "number" then dayReached else 1
+			local moneyNum = if typeof(moneyAtEnd) == "number" then moneyAtEnd else 0
+			local billNum = if typeof(billDue) == "number" then billDue else ShopConfig.getBillForDay(dayNum)
+
+			gameOverDayLabel.Text = "Day Reached: Day " .. tostring(dayNum)
+			gameOverMoneyLabel.Text = "Team Money: $" .. tostring(moneyNum)
+			gameOverBillLabel.Text = "Bill Due: $" .. tostring(billNum)
+		end
+	end
+
+	local function onDayStatusChanged()
+		local status = ReplicatedStorage:GetAttribute("DayStatus")
+		if typeof(status) ~= "string" or status == "" then
+			return
+		end
+		if ReplicatedStorage:GetAttribute("GameOver") ~= true then
+			showTemporaryMessage(status)
+		end
+	end
+
+	local function onTryAgainClicked()
+		local remote = ReplicatedStorage:FindFirstChild(ShopConfig.TRY_AGAIN_REMOTE_NAME)
+		if remote and remote:IsA("RemoteEvent") then
+			remote:FireServer()
+		end
+	end
+
+	local function showFeedback()
+		local msg = localPlayer:GetAttribute("ShopMessage")
+		if typeof(msg) ~= "string" or msg == "" then
+			return
+		end
+		showTemporaryMessage(msg)
+	end
+
 	refreshMoney()
 	refreshHeld()
+	refreshDay()
+	refreshGameOver()
 
+	table.insert(connections, tryAgainButton.Activated:Connect(onTryAgainClicked))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("TeamMoney"):Connect(refreshMoney))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("CurrentDay"):Connect(refreshDay))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("DayTimeLeft"):Connect(refreshDay))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("DayBill"):Connect(refreshDay))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOver"):Connect(refreshGameOver))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOverDay"):Connect(refreshGameOver))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOverMoney"):Connect(refreshGameOver))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOverBill"):Connect(refreshGameOver))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("DayStatusSeq"):Connect(onDayStatusChanged))
 	table.insert(connections, localPlayer:GetAttributeChangedSignal("HeldFlavor"):Connect(refreshHeld))
 	table.insert(connections, localPlayer:GetAttributeChangedSignal("ShopMessageSeq"):Connect(showFeedback))
 end
