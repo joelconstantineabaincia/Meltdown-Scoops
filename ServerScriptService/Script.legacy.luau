@@ -1,1 +1,1 @@
-print("Checking MCP")
+print("Hello world!")
