@@ -1,0 +1,116 @@
+--!strict
+-- ShopServer
+-- Wires Stage 1 Meltdown Scoops services, prompts, and rate limiting.
+-- Container: ServerScriptService
+
+----- Services -----
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local Workspace = game:GetService("Workspace")
+
+----- Dependencies -----
+local ShopConfig = require(ReplicatedStorage:WaitForChild("ShopConfig"))
+local TeamMoneyService = require(ServerScriptService:WaitForChild("TeamMoneyService"))
+local HeldScoopService = require(ServerScriptService:WaitForChild("HeldScoopService"))
+local CustomerService = require(ServerScriptService:WaitForChild("CustomerService"))
+
+----- Variables -----
+local lastPromptTime: { [Player]: number } = {}
+local messageSequence: { [Player]: number } = {}
+
+----- Private Functions -----
+local function isRateLimited(player: Player): boolean
+	local now = os.clock()
+	local previous = lastPromptTime[player]
+	if previous and (now - previous) < ShopConfig.PROMPT_COOLDOWN then
+		return true
+	end
+	lastPromptTime[player] = now
+	return false
+end
+
+local function setPlayerMessage(player: Player, message: string)
+	local seq = (messageSequence[player] or 0) + 1
+	messageSequence[player] = seq
+	player:SetAttribute("ShopMessage", message)
+	player:SetAttribute("ShopMessageSeq", seq)
+end
+
+local function onServeTriggered(player: Player)
+	if isRateLimited(player) then
+		return
+	end
+
+	local expectedFlavorId = CustomerService.getCurrentOrder()
+	if not expectedFlavorId then
+		return
+	end
+
+	local heldFlavorId = HeldScoopService.getScoop(player)
+	if not heldFlavorId then
+		setPlayerMessage(player, "Scoop a flavor first!")
+		return
+	end
+
+	if heldFlavorId ~= expectedFlavorId then
+		local wanted = ShopConfig.getFlavorById(expectedFlavorId)
+		local wantedName = if wanted then wanted.displayName else expectedFlavorId
+		setPlayerMessage(player, "Wrong flavor! Wants " .. wantedName)
+		return
+	end
+
+	-- Server decides the reward amount from ShopConfig
+	HeldScoopService.clearScoop(player)
+	TeamMoneyService.addMoney(ShopConfig.REWARD_PER_ORDER)
+	CustomerService.completeOrder()
+	setPlayerMessage(player, "+$" .. tostring(ShopConfig.REWARD_PER_ORDER) .. "!")
+end
+
+local function connectTubPrompts()
+	local shop = Workspace:WaitForChild("IceCreamShop", 10)
+	if not shop then
+		warn("[ShopServer] IceCreamShop not found in Workspace")
+		return
+	end
+
+	local tubs = shop:WaitForChild("Tubs", 10)
+	if not tubs then
+		warn("[ShopServer] Tubs folder not found inside IceCreamShop")
+		return
+	end
+
+	for _, descendant in tubs:GetDescendants() do
+		if descendant:IsA("ProximityPrompt") then
+			local parent = descendant.Parent
+			local flavorIdAttr = if parent then parent:GetAttribute("FlavorId") else nil
+			if typeof(flavorIdAttr) == "string" and ShopConfig.getFlavorById(flavorIdAttr) then
+				descendant.Triggered:Connect(function(player: Player)
+					if isRateLimited(player) then
+						return
+					end
+					local success = HeldScoopService.setScoop(player, flavorIdAttr)
+					if success then
+						local flavor = ShopConfig.getFlavorById(flavorIdAttr)
+						local name = if flavor then flavor.displayName else flavorIdAttr
+						setPlayerMessage(player, "Scooped " .. name)
+					end
+				end)
+			else
+				warn("[ShopServer] Tub prompt missing valid FlavorId attribute:", descendant:GetFullName())
+			end
+		end
+	end
+end
+
+----- Initialization -----
+TeamMoneyService.init()
+CustomerService.setServeHandler(onServeTriggered)
+connectTubPrompts()
+CustomerService.spawnCustomer()
+
+Players.PlayerRemoving:Connect(function(player: Player)
+	lastPromptTime[player] = nil
+	messageSequence[player] = nil
+	HeldScoopService.cleanupPlayer(player)
+end)
