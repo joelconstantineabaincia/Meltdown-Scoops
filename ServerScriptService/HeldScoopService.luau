@@ -11,11 +11,30 @@ local ShopConfig = require(ReplicatedStorage:WaitForChild("ShopConfig"))
 
 ----- Constants -----
 local SCOOP_PART_NAME = "HeldScoopVisual"
+local SCOOP_BASE_SIZE = 1.1
+local SCOOP_MIN_SIZE = 0.2
+local MELT_UPDATE_INTERVAL = 0.1
+
+----- Types -----
+export type MeltedCallback = (player: Player) -> ()
 
 ----- Variables -----
 local heldByPlayer: { [Player]: ShopConfig.FlavorId } = {}
+local meltThreads: { [Player]: thread } = {}
+local meltTokens: { [Player]: number } = {}
+local onMeltedHandler: MeltedCallback? = nil
 
 ----- Private Functions -----
+local function cancelMeltTimer(player: Player)
+	local thread = meltThreads[player]
+	if thread then
+		meltThreads[player] = nil
+		if coroutine.running() ~= thread then
+			task.cancel(thread)
+		end
+	end
+end
+
 local function removeScoopVisual(player: Player)
 	local character = player.Character
 	if not character then
@@ -24,6 +43,19 @@ local function removeScoopVisual(player: Player)
 	local existing = character:FindFirstChild(SCOOP_PART_NAME)
 	if existing then
 		existing:Destroy()
+	end
+end
+
+local function updateScoopVisualScale(player: Player, ratio: number)
+	local character = player.Character
+	if not character then
+		return
+	end
+	local scoop = character:FindFirstChild(SCOOP_PART_NAME)
+	if scoop and scoop:IsA("BasePart") then
+		local clamped = math.clamp(ratio, 0, 1)
+		local diameter = SCOOP_MIN_SIZE + (SCOOP_BASE_SIZE - SCOOP_MIN_SIZE) * clamped
+		scoop.Size = Vector3.new(diameter, diameter, diameter)
 	end
 end
 
@@ -44,7 +76,7 @@ local function attachScoopVisual(player: Player, flavor: ShopConfig.FlavorDefini
 	local scoop = Instance.new("Part")
 	scoop.Name = SCOOP_PART_NAME
 	scoop.Shape = Enum.PartType.Ball
-	scoop.Size = Vector3.new(1.1, 1.1, 1.1)
+	scoop.Size = Vector3.new(SCOOP_BASE_SIZE, SCOOP_BASE_SIZE, SCOOP_BASE_SIZE)
 	scoop.Color = flavor.color
 	scoop.Material = Enum.Material.SmoothPlastic
 	scoop.CanCollide = false
@@ -61,6 +93,10 @@ end
 ----- Module -----
 local HeldScoopService = {}
 
+function HeldScoopService.setMeltedHandler(handler: MeltedCallback)
+	onMeltedHandler = handler
+end
+
 function HeldScoopService.setScoop(player: Player, flavorId: string): boolean
 	local flavor = ShopConfig.getFlavorById(flavorId)
 	if not flavor then
@@ -68,9 +104,45 @@ function HeldScoopService.setScoop(player: Player, flavorId: string): boolean
 		return false
 	end
 
+	cancelMeltTimer(player)
+
+	local token = (meltTokens[player] or 0) + 1
+	meltTokens[player] = token
+
+	local duration = ShopConfig.SCOOP_MELT_DURATION_SECONDS
 	heldByPlayer[player] = flavor.id
 	player:SetAttribute("HeldFlavor", flavor.id)
+	player:SetAttribute("MeltDuration", duration)
+	player:SetAttribute("MeltTimeLeft", duration)
 	attachScoopVisual(player, flavor)
+
+	local endTime = os.clock() + duration
+	meltThreads[player] = task.spawn(function()
+		while true do
+			task.wait(MELT_UPDATE_INTERVAL)
+			if meltTokens[player] ~= token then
+				return
+			end
+
+			local remaining = math.max(0, endTime - os.clock())
+			local ratio = if duration > 0 then remaining / duration else 0
+			player:SetAttribute("MeltTimeLeft", remaining)
+			updateScoopVisualScale(player, ratio)
+
+			if remaining <= 0 then
+				meltThreads[player] = nil
+				heldByPlayer[player] = nil
+				player:SetAttribute("HeldFlavor", "")
+				player:SetAttribute("MeltTimeLeft", 0)
+				removeScoopVisual(player)
+				if onMeltedHandler then
+					onMeltedHandler(player)
+				end
+				return
+			end
+		end
+	end)
+
 	return true
 end
 
@@ -79,13 +151,19 @@ function HeldScoopService.getScoop(player: Player): ShopConfig.FlavorId?
 end
 
 function HeldScoopService.clearScoop(player: Player)
+	meltTokens[player] = (meltTokens[player] or 0) + 1
+	cancelMeltTimer(player)
 	heldByPlayer[player] = nil
 	player:SetAttribute("HeldFlavor", "")
+	player:SetAttribute("MeltTimeLeft", 0)
 	removeScoopVisual(player)
 end
 
 function HeldScoopService.cleanupPlayer(player: Player)
+	meltTokens[player] = (meltTokens[player] or 0) + 1
+	cancelMeltTimer(player)
 	heldByPlayer[player] = nil
+	meltTokens[player] = nil
 	removeScoopVisual(player)
 end
 

@@ -15,11 +15,13 @@ local TeamMoneyService = require(ServerScriptService:WaitForChild("TeamMoneyServ
 local HeldScoopService = require(ServerScriptService:WaitForChild("HeldScoopService"))
 local CustomerService = require(ServerScriptService:WaitForChild("CustomerService"))
 local DayService = require(ServerScriptService:WaitForChild("DayService"))
+local PuddleService = require(ServerScriptService:WaitForChild("PuddleService"))
 
 ----- Variables -----
 local lastPromptTime: { [Player]: number } = {}
 local lastTryAgainTime: { [Player]: number } = {}
 local messageSequence: { [Player]: number } = {}
+local characterConnections: { [Player]: RBXScriptConnection } = {}
 
 ----- Private Functions -----
 local function isRateLimited(player: Player): boolean
@@ -105,12 +107,47 @@ local function connectTubPrompts()
 	end
 end
 
+local function clearAllHeldScoops()
+	for _, player in Players:GetPlayers() do
+		HeldScoopService.clearScoop(player)
+	end
+end
+
+local function onScoopMelted(player: Player)
+	setPlayerMessage(player, "Your scoop melted!")
+end
+
+local function onPlayerSlipped(player: Player)
+	HeldScoopService.clearScoop(player)
+	setPlayerMessage(player, "Slipped! Dropped scoop!")
+end
+
+local function onPuddleMopped(player: Player)
+	setPlayerMessage(player, "Mopped puddle!")
+end
+
+local function onGameOver()
+	clearAllHeldScoops()
+	PuddleService.clearAllPuddles()
+end
+
 local function onDayReset()
+	PuddleService.clearAllPuddles()
 	for _, player in Players:GetPlayers() do
 		HeldScoopService.clearScoop(player)
 		setPlayerMessage(player, "Restarted at Day 1")
 	end
 	CustomerService.spawnCustomer()
+end
+
+local function connectPlayerRespawn(player: Player)
+	local existing = characterConnections[player]
+	if existing then
+		existing:Disconnect()
+	end
+	characterConnections[player] = player.CharacterAdded:Connect(function()
+		HeldScoopService.clearScoop(player)
+	end)
 end
 
 local function setupTryAgainRemote()
@@ -142,16 +179,34 @@ end
 
 ----- Initialization -----
 TeamMoneyService.init()
+HeldScoopService.setMeltedHandler(onScoopMelted)
 CustomerService.setServeHandler(onServeTriggered)
+DayService.setGameOverHandler(onGameOver)
 DayService.setResetHandler(onDayReset)
+PuddleService.setSlipHandler(onPlayerSlipped)
+PuddleService.setMoppedHandler(onPuddleMopped)
 setupTryAgainRemote()
 connectTubPrompts()
 CustomerService.spawnCustomer()
 DayService.start()
+PuddleService.start(function()
+	return DayService.isGameOver()
+end)
+
+Players.PlayerAdded:Connect(connectPlayerRespawn)
+for _, player in Players:GetPlayers() do
+	connectPlayerRespawn(player)
+end
 
 Players.PlayerRemoving:Connect(function(player: Player)
+	local charConn = characterConnections[player]
+	if charConn then
+		charConn:Disconnect()
+		characterConnections[player] = nil
+	end
 	lastPromptTime[player] = nil
 	lastTryAgainTime[player] = nil
 	messageSequence[player] = nil
 	HeldScoopService.cleanupPlayer(player)
+	PuddleService.cleanupPlayer(player)
 end)

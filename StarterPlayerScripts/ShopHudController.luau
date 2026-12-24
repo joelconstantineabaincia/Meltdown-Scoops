@@ -6,6 +6,7 @@
 ----- Services -----
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 ----- Dependencies -----
 local ShopConfig = require(ReplicatedStorage:WaitForChild("ShopConfig"))
@@ -172,17 +173,24 @@ function ShopHudController.init()
 	gameOverBillLabel.ZIndex = 12
 	gameOverBillLabel.Parent = gameOverCard
 
+	local tryAgainNormalColor = Color3.fromRGB(85, 200, 125)
+	local tryAgainHoverColor = Color3.fromRGB(115, 228, 152)
+	local tryAgainNormalSize = UDim2.fromOffset(200, 48)
+	local tryAgainHoverSize = UDim2.fromOffset(212, 52)
+
 	local tryAgainButton = Instance.new("TextButton")
 	tryAgainButton.Name = "TryAgainButton"
-	tryAgainButton.Size = UDim2.fromOffset(200, 48)
-	tryAgainButton.Position = UDim2.new(0.5, -100, 1, -68)
-	tryAgainButton.BackgroundColor3 = Color3.fromRGB(85, 200, 125)
+	tryAgainButton.AnchorPoint = Vector2.new(0.5, 0.5)
+	tryAgainButton.Size = tryAgainNormalSize
+	tryAgainButton.Position = UDim2.new(0.5, 0, 1, -44)
+	tryAgainButton.BackgroundColor3 = tryAgainNormalColor
 	tryAgainButton.BorderSizePixel = 0
 	tryAgainButton.Text = "Try Again"
 	tryAgainButton.TextColor3 = Color3.fromRGB(18, 28, 20)
 	tryAgainButton.Font = Enum.Font.FredokaOne
 	tryAgainButton.TextSize = 24
-	tryAgainButton.AutoButtonColor = true
+	tryAgainButton.AutoButtonColor = false
+	tryAgainButton.Modal = true
 	tryAgainButton.ZIndex = 12
 	tryAgainButton.Parent = gameOverCard
 
@@ -228,6 +236,32 @@ function ShopHudController.init()
 	holdLabel.Text = "Holding: None"
 	holdLabel.Parent = holdFrame
 
+	-- Melt countdown bar above the held scoop badge
+	local meltBarBg = Instance.new("Frame")
+	meltBarBg.Name = "MeltBarBg"
+	meltBarBg.Size = UDim2.fromOffset(220, 10)
+	meltBarBg.Position = UDim2.new(0.5, -110, 1, -80)
+	meltBarBg.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
+	meltBarBg.BackgroundTransparency = 0.2
+	meltBarBg.BorderSizePixel = 0
+	meltBarBg.Visible = false
+	meltBarBg.Parent = screenGui
+
+	local meltBgCorner = Instance.new("UICorner")
+	meltBgCorner.CornerRadius = UDim.new(1, 0)
+	meltBgCorner.Parent = meltBarBg
+
+	local meltBarFill = Instance.new("Frame")
+	meltBarFill.Name = "MeltBarFill"
+	meltBarFill.Size = UDim2.fromScale(1, 1)
+	meltBarFill.BackgroundColor3 = Color3.fromRGB(110, 215, 255)
+	meltBarFill.BorderSizePixel = 0
+	meltBarFill.Parent = meltBarBg
+
+	local meltFillCorner = Instance.new("UICorner")
+	meltFillCorner.CornerRadius = UDim.new(1, 0)
+	meltFillCorner.Parent = meltBarFill
+
 	-- Short feedback label (below money badge)
 	local messageLabel = Instance.new("TextLabel")
 	messageLabel.Name = "FeedbackLabel"
@@ -248,6 +282,32 @@ function ShopHudController.init()
 		moneyLabel.Text = "Team Money: $" .. tostring(numeric)
 	end
 
+	local function refreshMeltBar()
+		local held = localPlayer:GetAttribute("HeldFlavor")
+		if typeof(held) ~= "string" or held == "" then
+			meltBarBg.Visible = false
+			return
+		end
+
+		local timeAttr = localPlayer:GetAttribute("MeltTimeLeft")
+		local durationAttr = localPlayer:GetAttribute("MeltDuration")
+		local remaining = if typeof(timeAttr) == "number" then timeAttr else 0
+		local duration = if typeof(durationAttr) == "number" and durationAttr > 0
+			then durationAttr
+			else ShopConfig.SCOOP_MELT_DURATION_SECONDS
+
+		local ratio = math.clamp(remaining / duration, 0, 1)
+		meltBarBg.Visible = ratio > 0
+		meltBarFill.Size = UDim2.fromScale(ratio, 1)
+		if ratio > 0.5 then
+			meltBarFill.BackgroundColor3 = Color3.fromRGB(110, 215, 255)
+		elseif ratio > 0.25 then
+			meltBarFill.BackgroundColor3 = Color3.fromRGB(255, 195, 75)
+		else
+			meltBarFill.BackgroundColor3 = Color3.fromRGB(255, 95, 95)
+		end
+	end
+
 	local function refreshHeld()
 		local value = localPlayer:GetAttribute("HeldFlavor")
 		if typeof(value) == "string" and value ~= "" then
@@ -255,11 +315,13 @@ function ShopHudController.init()
 			if flavor then
 				holdLabel.Text = "Holding: " .. flavor.displayName
 				swatch.BackgroundColor3 = flavor.color
+				refreshMeltBar()
 				return
 			end
 		end
 		holdLabel.Text = "Holding: None"
 		swatch.BackgroundColor3 = Color3.fromRGB(90, 95, 110)
+		refreshMeltBar()
 	end
 
 	local function showTemporaryMessage(msg: string)
@@ -288,10 +350,19 @@ function ShopHudController.init()
 		billLabel.Text = "Bill: $" .. tostring(bill)
 	end
 
+	local function resetTryAgainVisual()
+		tryAgainButton.BackgroundColor3 = tryAgainNormalColor
+		tryAgainButton.Size = tryAgainNormalSize
+	end
+
 	local function refreshGameOver()
 		local isOver = ReplicatedStorage:GetAttribute("GameOver") == true
 		gameOverFrame.Visible = isOver
 		if isOver then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+			UserInputService.MouseIconEnabled = true
+			resetTryAgainVisual()
+
 			local dayReached = ReplicatedStorage:GetAttribute("GameOverDay")
 			local moneyAtEnd = ReplicatedStorage:GetAttribute("GameOverMoney")
 			local billDue = ReplicatedStorage:GetAttribute("GameOverBill")
@@ -317,6 +388,7 @@ function ShopHudController.init()
 	end
 
 	local function onTryAgainClicked()
+		resetTryAgainVisual()
 		local remote = ReplicatedStorage:FindFirstChild(ShopConfig.TRY_AGAIN_REMOTE_NAME)
 		if remote and remote:IsA("RemoteEvent") then
 			remote:FireServer()
@@ -336,6 +408,11 @@ function ShopHudController.init()
 	refreshDay()
 	refreshGameOver()
 
+	table.insert(connections, tryAgainButton.MouseEnter:Connect(function()
+		tryAgainButton.BackgroundColor3 = tryAgainHoverColor
+		tryAgainButton.Size = tryAgainHoverSize
+	end))
+	table.insert(connections, tryAgainButton.MouseLeave:Connect(resetTryAgainVisual))
 	table.insert(connections, tryAgainButton.Activated:Connect(onTryAgainClicked))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("TeamMoney"):Connect(refreshMoney))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("CurrentDay"):Connect(refreshDay))
@@ -347,6 +424,8 @@ function ShopHudController.init()
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOverBill"):Connect(refreshGameOver))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("DayStatusSeq"):Connect(onDayStatusChanged))
 	table.insert(connections, localPlayer:GetAttributeChangedSignal("HeldFlavor"):Connect(refreshHeld))
+	table.insert(connections, localPlayer:GetAttributeChangedSignal("MeltTimeLeft"):Connect(refreshMeltBar))
+	table.insert(connections, localPlayer:GetAttributeChangedSignal("MeltDuration"):Connect(refreshMeltBar))
 	table.insert(connections, localPlayer:GetAttributeChangedSignal("ShopMessageSeq"):Connect(showFeedback))
 end
 
