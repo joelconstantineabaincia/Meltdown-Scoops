@@ -17,6 +17,7 @@ local CustomerService = require(ServerScriptService:WaitForChild("CustomerServic
 local DayService = require(ServerScriptService:WaitForChild("DayService"))
 local PuddleService = require(ServerScriptService:WaitForChild("PuddleService"))
 local ProgressionService = require(ServerScriptService:WaitForChild("ProgressionService"))
+local ChallengeService = require(ServerScriptService:WaitForChild("ChallengeService"))
 
 ----- Variables -----
 local lastPromptTime: { [Player]: number } = {}
@@ -66,17 +67,19 @@ local function onServeTriggered(player: Player)
 		return
 	end
 
-	-- Server decides the reward amount and XP from ShopConfig
+	-- Server decides the reward amount, respawn delay, and XP from ShopConfig/ChallengeService
+	local reward = ChallengeService.getOrderReward()
+	local respawnDelay = ChallengeService.getCustomerRespawnDelay()
 	HeldScoopService.clearScoop(player)
-	TeamMoneyService.addMoney(ShopConfig.REWARD_PER_ORDER)
-	CustomerService.completeOrder()
+	TeamMoneyService.addMoney(reward)
+	CustomerService.completeOrder(respawnDelay)
 	local awarded, leveledUp, newLevel = ProgressionService.awardOrderXp(player)
 	if awarded and leveledUp then
-		setPlayerMessage(player, "+$" .. tostring(ShopConfig.REWARD_PER_ORDER) .. "! Level " .. tostring(newLevel) .. " (+1 pt)!")
+		setPlayerMessage(player, "+$" .. tostring(reward) .. "! Level " .. tostring(newLevel) .. " (+1 pt)!")
 	elseif awarded then
-		setPlayerMessage(player, "+$" .. tostring(ShopConfig.REWARD_PER_ORDER) .. "  +" .. tostring(ShopConfig.XP_PER_ORDER) .. " XP")
+		setPlayerMessage(player, "+$" .. tostring(reward) .. "  +" .. tostring(ShopConfig.XP_PER_ORDER) .. " XP")
 	else
-		setPlayerMessage(player, "+$" .. tostring(ShopConfig.REWARD_PER_ORDER) .. "!")
+		setPlayerMessage(player, "+$" .. tostring(reward) .. "!")
 	end
 end
 
@@ -103,7 +106,8 @@ local function connectTubPrompts()
 						return
 					end
 					local meltBonus = ProgressionService.getMeltBonusSeconds(player)
-					local success = HeldScoopService.setScoop(player, flavorIdAttr, meltBonus)
+					local meltMultiplier = ChallengeService.getMeltTimeMultiplier()
+					local success = HeldScoopService.setScoop(player, flavorIdAttr, meltBonus, meltMultiplier)
 					if success then
 						local flavor = ShopConfig.getFlavorById(flavorIdAttr)
 						local name = if flavor then flavor.displayName else flavorIdAttr
@@ -139,15 +143,21 @@ end
 local function onGameOver()
 	clearAllHeldScoops()
 	PuddleService.clearAllPuddles()
+	ChallengeService.clearChallenge()
 end
 
 local function onDayReset()
 	PuddleService.clearAllPuddles()
+	ChallengeService.clearChallenge()
 	for _, player in Players:GetPlayers() do
 		HeldScoopService.clearScoop(player)
 		setPlayerMessage(player, "Restarted at Day 1")
 	end
 	CustomerService.spawnCustomer()
+end
+
+local function onDayStarted(dayNumber: number)
+	ChallengeService.selectChallengeForDay(dayNumber)
 end
 
 local function connectPlayerRespawn(player: Player)
@@ -225,10 +235,12 @@ end
 ----- Initialization -----
 TeamMoneyService.init()
 ProgressionService.init()
+ChallengeService.init()
 HeldScoopService.setMeltedHandler(onScoopMelted)
 CustomerService.setServeHandler(onServeTriggered)
 DayService.setGameOverHandler(onGameOver)
 DayService.setResetHandler(onDayReset)
+DayService.setDayStartedHandler(onDayStarted)
 PuddleService.setSlipHandler(onPlayerSlipped)
 PuddleService.setMoppedHandler(onPuddleMopped)
 setupTryAgainRemote()

@@ -93,6 +93,48 @@ function ShopHudController.init()
 	billLabel.Text = "Bill: $30"
 	billLabel.Parent = dayFrame
 
+	-- Daily challenge banner (below top-center badges, shown on Day 2+ when active)
+	local challengeFrame = Instance.new("Frame")
+	challengeFrame.Name = "ChallengeFrame"
+	challengeFrame.Size = UDim2.fromOffset(360, 44)
+	challengeFrame.Position = UDim2.new(0.5, -180, 0, 108)
+	challengeFrame.BackgroundColor3 = Color3.fromRGB(48, 34, 24)
+	challengeFrame.BackgroundTransparency = 0.15
+	challengeFrame.BorderSizePixel = 0
+	challengeFrame.Visible = false
+	challengeFrame.Parent = screenGui
+
+	local challengeCorner = Instance.new("UICorner")
+	challengeCorner.CornerRadius = UDim.new(0, 12)
+	challengeCorner.Parent = challengeFrame
+
+	local challengeStroke = Instance.new("UIStroke")
+	challengeStroke.Color = Color3.fromRGB(255, 185, 80)
+	challengeStroke.Thickness = 1.5
+	challengeStroke.Parent = challengeFrame
+
+	local challengeTitle = Instance.new("TextLabel")
+	challengeTitle.Name = "ChallengeTitle"
+	challengeTitle.Size = UDim2.new(1, -16, 0, 20)
+	challengeTitle.Position = UDim2.new(0, 8, 0, 3)
+	challengeTitle.BackgroundTransparency = 1
+	challengeTitle.TextColor3 = Color3.fromRGB(255, 208, 105)
+	challengeTitle.Font = Enum.Font.FredokaOne
+	challengeTitle.TextSize = 16
+	challengeTitle.Text = ""
+	challengeTitle.Parent = challengeFrame
+
+	local challengeDesc = Instance.new("TextLabel")
+	challengeDesc.Name = "ChallengeDesc"
+	challengeDesc.Size = UDim2.new(1, -16, 0, 16)
+	challengeDesc.Position = UDim2.new(0, 8, 0, 23)
+	challengeDesc.BackgroundTransparency = 1
+	challengeDesc.TextColor3 = Color3.fromRGB(245, 242, 235)
+	challengeDesc.Font = Enum.Font.GothamBold
+	challengeDesc.TextSize = 12
+	challengeDesc.Text = ""
+	challengeDesc.Parent = challengeFrame
+
 	-- Player progression panel (top-left, safe on phone and PC)
 	local progFrame = Instance.new("Frame")
 	progFrame.Name = "ProgressionFrame"
@@ -422,9 +464,26 @@ function ShopHudController.init()
 		tryAgainButton.Size = tryAgainNormalSize
 	end
 
+	local function refreshChallenge()
+		local isOver = ReplicatedStorage:GetAttribute("GameOver") == true
+		local nameAttr = ReplicatedStorage:GetAttribute("ActiveChallengeName")
+		local descAttr = ReplicatedStorage:GetAttribute("ActiveChallengeDescription")
+		local hasChallenge = typeof(nameAttr) == "string" and nameAttr ~= ""
+
+		if isOver or not hasChallenge then
+			challengeFrame.Visible = false
+			return
+		end
+
+		challengeFrame.Visible = true
+		challengeTitle.Text = "Challenge: " .. nameAttr
+		challengeDesc.Text = if typeof(descAttr) == "string" then descAttr else ""
+	end
+
 	local function refreshGameOver()
 		local isOver = ReplicatedStorage:GetAttribute("GameOver") == true
 		gameOverFrame.Visible = isOver
+		refreshChallenge()
 		if isOver then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 			UserInputService.MouseIconEnabled = true
@@ -520,6 +579,7 @@ function ShopHudController.init()
 	refreshHeld()
 	refreshDay()
 	refreshGameOver()
+	refreshChallenge()
 	refreshProgression()
 
 	table.insert(connections, upgradeButton.Activated:Connect(onUpgradeClicked))
@@ -533,6 +593,9 @@ function ShopHudController.init()
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("CurrentDay"):Connect(refreshDay))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("DayTimeLeft"):Connect(refreshDay))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("DayBill"):Connect(refreshDay))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("ActiveChallengeName"):Connect(refreshChallenge))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("ActiveChallengeDescription"):Connect(refreshChallenge))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("ChallengeBannerSeq"):Connect(refreshChallenge))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOver"):Connect(refreshGameOver))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOverDay"):Connect(refreshGameOver))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOverMoney"):Connect(refreshGameOver))

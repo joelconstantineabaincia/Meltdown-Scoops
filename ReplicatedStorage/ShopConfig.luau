@@ -59,8 +59,46 @@ local ShopConfig = {
 	COLD_HANDS_MAX_RANK = 5,
 	COLD_HANDS_COST = 1,
 	COLD_HANDS_MELT_BONUS_PER_RANK = 1,
+	CHALLENGE_BROKEN_FREEZER_ID = "brokenFreezer",
+	CHALLENGE_RUSH_HOUR_ID = "rushHour",
+	BROKEN_FREEZER_MELT_MULTIPLIER = 0.5,
+	RUSH_HOUR_CUSTOMER_RESPAWN_DELAY = 0.5,
+	RUSH_HOUR_REWARD_PER_ORDER = 15,
 	FLAVORS = FLAVORS,
 }
+
+export type ChallengeDefinition = {
+	id: string,
+	displayName: string,
+	description: string,
+}
+
+local CHALLENGES: { ChallengeDefinition } = {
+	{
+		id = "brokenFreezer",
+		displayName = "Broken Freezer",
+		description = "Scoops melt twice as fast!",
+	},
+	{
+		id = "rushHour",
+		displayName = "Rush Hour",
+		description = "Customers arrive in 0.5s & pay $15!",
+	},
+}
+
+local CHALLENGE_BY_ID: { [string]: ChallengeDefinition } = {}
+for _, challenge in CHALLENGES do
+	CHALLENGE_BY_ID[challenge.id] = challenge
+end
+
+ShopConfig.CHALLENGES = CHALLENGES
+
+function ShopConfig.getChallengeById(challengeId: string): ChallengeDefinition?
+	if typeof(challengeId) ~= "string" then
+		return nil
+	end
+	return CHALLENGE_BY_ID[challengeId]
+end
 
 export type UpgradeDefinition = {
 	id: string,

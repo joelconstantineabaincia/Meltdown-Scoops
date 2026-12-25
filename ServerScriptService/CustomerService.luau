@@ -222,12 +222,22 @@ function CustomerService.spawnCustomer()
 	end)
 end
 
-function CustomerService.completeOrder()
+function CustomerService.completeOrder(respawnDelayOverride: number?)
 	clearCurrentCustomer()
 	if respawnThread then
 		task.cancel(respawnThread)
 	end
-	respawnThread = task.delay(ShopConfig.CUSTOMER_RESPAWN_DELAY, function()
+
+	local delaySeconds = ShopConfig.CUSTOMER_RESPAWN_DELAY
+	if typeof(respawnDelayOverride) == "number"
+		and respawnDelayOverride == respawnDelayOverride
+		and respawnDelayOverride >= 0
+		and respawnDelayOverride < math.huge
+	then
+		delaySeconds = respawnDelayOverride
+	end
+
+	respawnThread = task.delay(delaySeconds, function()
 		respawnThread = nil
 		CustomerService.spawnCustomer()
 	end)

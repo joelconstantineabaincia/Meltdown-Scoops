@@ -14,6 +14,7 @@ local TeamMoneyService = require(ServerScriptService:WaitForChild("TeamMoneyServ
 ----- Types -----
 export type ResetCallback = () -> ()
 export type GameOverCallback = () -> ()
+export type DayStartedCallback = (dayNumber: number) -> ()
 
 ----- Variables -----
 local currentDay: number = 1
@@ -23,6 +24,7 @@ local statusSequence: number = 0
 local loopThread: thread? = nil
 local onResetHandler: ResetCallback? = nil
 local onGameOverHandler: GameOverCallback? = nil
+local onDayStartedHandler: DayStartedCallback? = nil
 
 ----- Private Functions -----
 local function publishState()
@@ -51,6 +53,9 @@ local function resetToDayOne()
 	if onResetHandler then
 		onResetHandler()
 	end
+	if onDayStartedHandler then
+		onDayStartedHandler(currentDay)
+	end
 end
 
 local function settleDayEnd()
@@ -63,6 +68,9 @@ local function settleDayEnd()
 		timeLeft = ShopConfig.DAY_DURATION_SECONDS
 		publishState()
 		publishStatus("Day " .. tostring(finishedDay) .. " bill paid (-$" .. tostring(bill) .. ")!")
+		if onDayStartedHandler then
+			onDayStartedHandler(currentDay)
+		end
 		return
 	end
 
@@ -118,6 +126,10 @@ function DayService.setGameOverHandler(handler: GameOverCallback)
 	onGameOverHandler = handler
 end
 
+function DayService.setDayStartedHandler(handler: DayStartedCallback)
+	onDayStartedHandler = handler
+end
+
 function DayService.getCurrentDay(): number
 	return currentDay
 end
@@ -150,6 +162,9 @@ function DayService.start()
 	ReplicatedStorage:SetAttribute("GameOverBill", 0)
 	publishState()
 	publishStatus("")
+	if onDayStartedHandler then
+		onDayStartedHandler(currentDay)
+	end
 	loopThread = task.spawn(runDayLoop)
 end
 

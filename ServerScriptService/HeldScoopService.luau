@@ -97,7 +97,12 @@ function HeldScoopService.setMeltedHandler(handler: MeltedCallback)
 	onMeltedHandler = handler
 end
 
-function HeldScoopService.setScoop(player: Player, flavorId: string, extraDurationSeconds: number?): boolean
+function HeldScoopService.setScoop(
+	player: Player,
+	flavorId: string,
+	extraDurationSeconds: number?,
+	durationMultiplier: number?
+): boolean
 	local flavor = ShopConfig.getFlavorById(flavorId)
 	if not flavor then
 		warn("[HeldScoopService] Unknown flavorId:", flavorId)
@@ -118,7 +123,16 @@ function HeldScoopService.setScoop(player: Player, flavorId: string, extraDurati
 		bonus = extraDurationSeconds
 	end
 
-	local duration = ShopConfig.SCOOP_MELT_DURATION_SECONDS + bonus
+	local multiplier = 1
+	if typeof(durationMultiplier) == "number"
+		and durationMultiplier == durationMultiplier
+		and durationMultiplier > 0
+		and durationMultiplier < math.huge
+	then
+		multiplier = math.clamp(durationMultiplier, 0.1, 10)
+	end
+
+	local duration = (ShopConfig.SCOOP_MELT_DURATION_SECONDS + bonus) * multiplier
 	heldByPlayer[player] = flavor.id
 	player:SetAttribute("HeldFlavor", flavor.id)
 	player:SetAttribute("MeltDuration", duration)
