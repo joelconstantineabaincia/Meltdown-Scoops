@@ -93,6 +93,73 @@ function ShopHudController.init()
 	billLabel.Text = "Bill: $30"
 	billLabel.Parent = dayFrame
 
+	-- Player progression panel (top-left, safe on phone and PC)
+	local progFrame = Instance.new("Frame")
+	progFrame.Name = "ProgressionFrame"
+	progFrame.Size = UDim2.fromOffset(206, 98)
+	progFrame.Position = UDim2.new(0, 14, 0, 68)
+	progFrame.BackgroundColor3 = Color3.fromRGB(28, 32, 42)
+	progFrame.BackgroundTransparency = 0.15
+	progFrame.BorderSizePixel = 0
+	progFrame.Parent = screenGui
+
+	local progCorner = Instance.new("UICorner")
+	progCorner.CornerRadius = UDim.new(0, 12)
+	progCorner.Parent = progFrame
+
+	local levelLabel = Instance.new("TextLabel")
+	levelLabel.Name = "LevelLabel"
+	levelLabel.Size = UDim2.new(1, -16, 0, 22)
+	levelLabel.Position = UDim2.new(0, 8, 0, 6)
+	levelLabel.BackgroundTransparency = 1
+	levelLabel.TextColor3 = Color3.fromRGB(160, 225, 255)
+	levelLabel.Font = Enum.Font.FredokaOne
+	levelLabel.TextSize = 16
+	levelLabel.TextXAlignment = Enum.TextXAlignment.Left
+	levelLabel.Text = "Lv. 1  •  0/100 XP"
+	levelLabel.Parent = progFrame
+
+	local xpBarBg = Instance.new("Frame")
+	xpBarBg.Name = "XpBarBg"
+	xpBarBg.Size = UDim2.new(1, -16, 0, 8)
+	xpBarBg.Position = UDim2.new(0, 8, 0, 31)
+	xpBarBg.BackgroundColor3 = Color3.fromRGB(48, 54, 70)
+	xpBarBg.BorderSizePixel = 0
+	xpBarBg.Parent = progFrame
+
+	local xpBgCorner = Instance.new("UICorner")
+	xpBgCorner.CornerRadius = UDim.new(1, 0)
+	xpBgCorner.Parent = xpBarBg
+
+	local xpBarFill = Instance.new("Frame")
+	xpBarFill.Name = "XpBarFill"
+	xpBarFill.Size = UDim2.fromScale(0, 1)
+	xpBarFill.BackgroundColor3 = Color3.fromRGB(110, 215, 255)
+	xpBarFill.BorderSizePixel = 0
+	xpBarFill.Parent = xpBarBg
+
+	local xpFillCorner = Instance.new("UICorner")
+	xpFillCorner.CornerRadius = UDim.new(1, 0)
+	xpFillCorner.Parent = xpBarFill
+
+	-- Touch-friendly upgrade button (44px tall for mobile and PC)
+	local upgradeButton = Instance.new("TextButton")
+	upgradeButton.Name = "ColdHandsButton"
+	upgradeButton.Size = UDim2.new(1, -16, 0, 44)
+	upgradeButton.Position = UDim2.new(0, 8, 0, 46)
+	upgradeButton.BackgroundColor3 = Color3.fromRGB(64, 76, 98)
+	upgradeButton.BorderSizePixel = 0
+	upgradeButton.Text = "Cold Hands (0/5)\n+1s Melt  •  0 pts"
+	upgradeButton.TextColor3 = Color3.fromRGB(235, 240, 248)
+	upgradeButton.Font = Enum.Font.GothamBold
+	upgradeButton.TextSize = 12
+	upgradeButton.AutoButtonColor = true
+	upgradeButton.Parent = progFrame
+
+	local upgradeCorner = Instance.new("UICorner")
+	upgradeCorner.CornerRadius = UDim.new(0, 10)
+	upgradeCorner.Parent = upgradeButton
+
 	-- Full-screen Game Over overlay (hidden during normal play)
 	local gameOverFrame = Instance.new("Frame")
 	gameOverFrame.Name = "GameOverFrame"
@@ -395,6 +462,52 @@ function ShopHudController.init()
 		end
 	end
 
+	local function refreshProgression()
+		local loaded = localPlayer:GetAttribute("ProgressionLoaded") == true
+		local levelAttr = localPlayer:GetAttribute("PlayerLevel")
+		local xpAttr = localPlayer:GetAttribute("PlayerXP")
+		local ptsAttr = localPlayer:GetAttribute("UpgradePoints")
+		local rankAttr = localPlayer:GetAttribute("ColdHandsRank")
+
+		local level = if typeof(levelAttr) == "number" then math.max(1, math.floor(levelAttr)) else 1
+		local xp = if typeof(xpAttr) == "number" then math.max(0, math.floor(xpAttr)) else 0
+		local pts = if typeof(ptsAttr) == "number" then math.max(0, math.floor(ptsAttr)) else 0
+		local rank = if typeof(rankAttr) == "number" then math.clamp(math.floor(rankAttr), 0, ShopConfig.COLD_HANDS_MAX_RANK) else 0
+
+		if not loaded then
+			levelLabel.Text = "Loading data..."
+			xpBarFill.Size = UDim2.fromScale(0, 1)
+			upgradeButton.Text = "Cold Hands (--/5)"
+			upgradeButton.BackgroundColor3 = Color3.fromRGB(58, 62, 74)
+			upgradeButton.Active = false
+			return
+		end
+
+		levelLabel.Text = string.format("Lv. %d  •  %d/%d XP", level, xp, ShopConfig.XP_PER_LEVEL)
+		xpBarFill.Size = UDim2.fromScale(math.clamp(xp / ShopConfig.XP_PER_LEVEL, 0, 1), 1)
+
+		if rank >= ShopConfig.COLD_HANDS_MAX_RANK then
+			upgradeButton.Text = string.format("Cold Hands (%d/%d)\nMAX (+%ds Melt)", rank, ShopConfig.COLD_HANDS_MAX_RANK, rank * ShopConfig.COLD_HANDS_MELT_BONUS_PER_RANK)
+			upgradeButton.BackgroundColor3 = Color3.fromRGB(70, 130, 95)
+			upgradeButton.Active = false
+		elseif pts >= ShopConfig.COLD_HANDS_COST then
+			upgradeButton.Text = string.format("Cold Hands (%d/%d)\nUpgrade +1s  •  %d pt%s", rank, ShopConfig.COLD_HANDS_MAX_RANK, pts, if pts == 1 then "" else "s")
+			upgradeButton.BackgroundColor3 = Color3.fromRGB(72, 165, 225)
+			upgradeButton.Active = true
+		else
+			upgradeButton.Text = string.format("Cold Hands (%d/%d)\nNeed 1 pt  •  %d pts", rank, ShopConfig.COLD_HANDS_MAX_RANK, pts)
+			upgradeButton.BackgroundColor3 = Color3.fromRGB(64, 76, 98)
+			upgradeButton.Active = false
+		end
+	end
+
+	local function onUpgradeClicked()
+		local remote = ReplicatedStorage:FindFirstChild(ShopConfig.UPGRADE_REMOTE_NAME)
+		if remote and remote:IsA("RemoteEvent") then
+			remote:FireServer(ShopConfig.COLD_HANDS_ID)
+		end
+	end
+
 	local function showFeedback()
 		local msg = localPlayer:GetAttribute("ShopMessage")
 		if typeof(msg) ~= "string" or msg == "" then
@@ -407,7 +520,9 @@ function ShopHudController.init()
 	refreshHeld()
 	refreshDay()
 	refreshGameOver()
+	refreshProgression()
 
+	table.insert(connections, upgradeButton.Activated:Connect(onUpgradeClicked))
 	table.insert(connections, tryAgainButton.MouseEnter:Connect(function()
 		tryAgainButton.BackgroundColor3 = tryAgainHoverColor
 		tryAgainButton.Size = tryAgainHoverSize
@@ -426,6 +541,11 @@ function ShopHudController.init()
 	table.insert(connections, localPlayer:GetAttributeChangedSignal("HeldFlavor"):Connect(refreshHeld))
 	table.insert(connections, localPlayer:GetAttributeChangedSignal("MeltTimeLeft"):Connect(refreshMeltBar))
 	table.insert(connections, localPlayer:GetAttributeChangedSignal("MeltDuration"):Connect(refreshMeltBar))
+	table.insert(connections, localPlayer:GetAttributeChangedSignal("ProgressionLoaded"):Connect(refreshProgression))
+	table.insert(connections, localPlayer:GetAttributeChangedSignal("PlayerLevel"):Connect(refreshProgression))
+	table.insert(connections, localPlayer:GetAttributeChangedSignal("PlayerXP"):Connect(refreshProgression))
+	table.insert(connections, localPlayer:GetAttributeChangedSignal("UpgradePoints"):Connect(refreshProgression))
+	table.insert(connections, localPlayer:GetAttributeChangedSignal("ColdHandsRank"):Connect(refreshProgression))
 	table.insert(connections, localPlayer:GetAttributeChangedSignal("ShopMessageSeq"):Connect(showFeedback))
 end
 

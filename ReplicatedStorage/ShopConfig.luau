@@ -49,8 +49,43 @@ local ShopConfig = {
 	BILL_INCREMENT_PER_DAY = 10,
 	TRY_AGAIN_REMOTE_NAME = "TryAgainRequest",
 	TRY_AGAIN_COOLDOWN = 0.5,
+	XP_PER_ORDER = 10,
+	XP_PER_LEVEL = 100,
+	UPGRADE_REMOTE_NAME = "UpgradeRequest",
+	UPGRADE_COOLDOWN = 0.3,
+	DEV_DATASTORE_NAME = "MeltdownScoops_Dev_v1",
+	PROD_DATASTORE_NAME = "MeltdownScoops_Prod_v1",
+	COLD_HANDS_ID = "coldHands",
+	COLD_HANDS_MAX_RANK = 5,
+	COLD_HANDS_COST = 1,
+	COLD_HANDS_MELT_BONUS_PER_RANK = 1,
 	FLAVORS = FLAVORS,
 }
+
+export type UpgradeDefinition = {
+	id: string,
+	displayName: string,
+	maxRank: number,
+	cost: number,
+	meltBonusPerRank: number,
+}
+
+local UPGRADES: { [string]: UpgradeDefinition } = {
+	coldHands = {
+		id = "coldHands",
+		displayName = "Cold Hands",
+		maxRank = ShopConfig.COLD_HANDS_MAX_RANK,
+		cost = ShopConfig.COLD_HANDS_COST,
+		meltBonusPerRank = ShopConfig.COLD_HANDS_MELT_BONUS_PER_RANK,
+	},
+}
+
+function ShopConfig.getUpgradeById(upgradeId: string): UpgradeDefinition?
+	if typeof(upgradeId) ~= "string" then
+		return nil
+	end
+	return UPGRADES[upgradeId]
+end
 
 function ShopConfig.getBillForDay(dayNumber: number): number
 	if typeof(dayNumber) ~= "number" or dayNumber ~= dayNumber or dayNumber == math.huge then

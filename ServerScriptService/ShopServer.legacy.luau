@@ -16,10 +16,12 @@ local HeldScoopService = require(ServerScriptService:WaitForChild("HeldScoopServ
 local CustomerService = require(ServerScriptService:WaitForChild("CustomerService"))
 local DayService = require(ServerScriptService:WaitForChild("DayService"))
 local PuddleService = require(ServerScriptService:WaitForChild("PuddleService"))
+local ProgressionService = require(ServerScriptService:WaitForChild("ProgressionService"))
 
 ----- Variables -----
 local lastPromptTime: { [Player]: number } = {}
 local lastTryAgainTime: { [Player]: number } = {}
+local lastUpgradeTime: { [Player]: number } = {}
 local messageSequence: { [Player]: number } = {}
 local characterConnections: { [Player]: RBXScriptConnection } = {}
 
@@ -64,11 +66,18 @@ local function onServeTriggered(player: Player)
 		return
 	end
 
-	-- Server decides the reward amount from ShopConfig
+	-- Server decides the reward amount and XP from ShopConfig
 	HeldScoopService.clearScoop(player)
 	TeamMoneyService.addMoney(ShopConfig.REWARD_PER_ORDER)
 	CustomerService.completeOrder()
-	setPlayerMessage(player, "+$" .. tostring(ShopConfig.REWARD_PER_ORDER) .. "!")
+	local awarded, leveledUp, newLevel = ProgressionService.awardOrderXp(player)
+	if awarded and leveledUp then
+		setPlayerMessage(player, "+$" .. tostring(ShopConfig.REWARD_PER_ORDER) .. "! Level " .. tostring(newLevel) .. " (+1 pt)!")
+	elseif awarded then
+		setPlayerMessage(player, "+$" .. tostring(ShopConfig.REWARD_PER_ORDER) .. "  +" .. tostring(ShopConfig.XP_PER_ORDER) .. " XP")
+	else
+		setPlayerMessage(player, "+$" .. tostring(ShopConfig.REWARD_PER_ORDER) .. "!")
+	end
 end
 
 local function connectTubPrompts()
@@ -93,7 +102,8 @@ local function connectTubPrompts()
 					if DayService.isGameOver() or isRateLimited(player) then
 						return
 					end
-					local success = HeldScoopService.setScoop(player, flavorIdAttr)
+					local meltBonus = ProgressionService.getMeltBonusSeconds(player)
+					local success = HeldScoopService.setScoop(player, flavorIdAttr, meltBonus)
 					if success then
 						local flavor = ShopConfig.getFlavorById(flavorIdAttr)
 						local name = if flavor then flavor.displayName else flavorIdAttr
@@ -177,8 +187,44 @@ local function setupTryAgainRemote()
 	end)
 end
 
+local function setupUpgradeRemote()
+	local existing = ReplicatedStorage:FindFirstChild(ShopConfig.UPGRADE_REMOTE_NAME)
+	local remote: RemoteEvent
+	if existing and existing:IsA("RemoteEvent") then
+		remote = existing
+	else
+		remote = Instance.new("RemoteEvent")
+		remote.Name = ShopConfig.UPGRADE_REMOTE_NAME
+		remote.Parent = ReplicatedStorage
+	end
+
+	remote.OnServerEvent:Connect(function(player: Player, upgradeId: unknown)
+		local now = os.clock()
+		local previous = lastUpgradeTime[player]
+		if previous and (now - previous) < ShopConfig.UPGRADE_COOLDOWN then
+			return
+		end
+		lastUpgradeTime[player] = now
+
+		if typeof(upgradeId) ~= "string" then
+			return
+		end
+
+		local success, feedback = ProgressionService.purchaseUpgrade(player, upgradeId)
+		if success or feedback ~= "" then
+			setPlayerMessage(player, feedback)
+		end
+	end)
+end
+
+local function onPlayerJoined(player: Player)
+	connectPlayerRespawn(player)
+	task.spawn(ProgressionService.loadPlayer, player)
+end
+
 ----- Initialization -----
 TeamMoneyService.init()
+ProgressionService.init()
 HeldScoopService.setMeltedHandler(onScoopMelted)
 CustomerService.setServeHandler(onServeTriggered)
 DayService.setGameOverHandler(onGameOver)
@@ -186,6 +232,7 @@ DayService.setResetHandler(onDayReset)
 PuddleService.setSlipHandler(onPlayerSlipped)
 PuddleService.setMoppedHandler(onPuddleMopped)
 setupTryAgainRemote()
+setupUpgradeRemote()
 connectTubPrompts()
 CustomerService.spawnCustomer()
 DayService.start()
@@ -193,9 +240,9 @@ PuddleService.start(function()
 	return DayService.isGameOver()
 end)
 
-Players.PlayerAdded:Connect(connectPlayerRespawn)
+Players.PlayerAdded:Connect(onPlayerJoined)
 for _, player in Players:GetPlayers() do
-	connectPlayerRespawn(player)
+	onPlayerJoined(player)
 end
 
 Players.PlayerRemoving:Connect(function(player: Player)
@@ -206,7 +253,9 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	end
 	lastPromptTime[player] = nil
 	lastTryAgainTime[player] = nil
+	lastUpgradeTime[player] = nil
 	messageSequence[player] = nil
 	HeldScoopService.cleanupPlayer(player)
 	PuddleService.cleanupPlayer(player)
+	ProgressionService.unloadPlayer(player)
 end)
