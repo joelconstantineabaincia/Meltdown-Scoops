@@ -307,6 +307,142 @@ function ShopHudController.init()
 	buttonCorner.CornerRadius = UDim.new(0, 12)
 	buttonCorner.Parent = tryAgainButton
 
+	-- Menu vote overlay (hidden except during the 15s vote after Day 3)
+	local voteFrame = Instance.new("Frame")
+	voteFrame.Name = "VoteFrame"
+	voteFrame.Size = UDim2.fromScale(1, 1)
+	voteFrame.BackgroundColor3 = Color3.fromRGB(16, 14, 24)
+	voteFrame.BackgroundTransparency = 0.25
+	voteFrame.BorderSizePixel = 0
+	voteFrame.Active = true
+	voteFrame.Visible = false
+	voteFrame.ZIndex = 8
+	voteFrame.Parent = screenGui
+
+	local voteCard = Instance.new("Frame")
+	voteCard.Name = "VoteCard"
+	voteCard.Size = UDim2.fromOffset(360, 220)
+	voteCard.Position = UDim2.new(0.5, -180, 0.5, -110)
+	voteCard.BackgroundColor3 = Color3.fromRGB(30, 32, 46)
+	voteCard.BorderSizePixel = 0
+	voteCard.ZIndex = 9
+	voteCard.Parent = voteFrame
+
+	local voteCardCorner = Instance.new("UICorner")
+	voteCardCorner.CornerRadius = UDim.new(0, 18)
+	voteCardCorner.Parent = voteCard
+
+	local voteCardStroke = Instance.new("UIStroke")
+	voteCardStroke.Color = Color3.fromRGB(255, 208, 105)
+	voteCardStroke.Thickness = 2
+	voteCardStroke.Parent = voteCard
+
+	local voteTitle = Instance.new("TextLabel")
+	voteTitle.Name = "VoteTitle"
+	voteTitle.Size = UDim2.new(1, -24, 0, 34)
+	voteTitle.Position = UDim2.new(0, 12, 0, 14)
+	voteTitle.BackgroundTransparency = 1
+	voteTitle.Text = "VOTE: NEW FLAVOR!"
+	voteTitle.TextColor3 = Color3.fromRGB(255, 224, 130)
+	voteTitle.Font = Enum.Font.FredokaOne
+	voteTitle.TextSize = 26
+	voteTitle.ZIndex = 10
+	voteTitle.Parent = voteCard
+
+	local voteTimerLabel = Instance.new("TextLabel")
+	voteTimerLabel.Name = "VoteTimerLabel"
+	voteTimerLabel.Size = UDim2.new(1, -24, 0, 22)
+	voteTimerLabel.Position = UDim2.new(0, 12, 0, 48)
+	voteTimerLabel.BackgroundTransparency = 1
+	voteTimerLabel.Text = "15s remaining"
+	voteTimerLabel.TextColor3 = Color3.fromRGB(235, 240, 248)
+	voteTimerLabel.Font = Enum.Font.GothamBold
+	voteTimerLabel.TextSize = 15
+	voteTimerLabel.ZIndex = 10
+	voteTimerLabel.Parent = voteCard
+
+	local function createVoteButton(name: string, flavorId: string, labelText: string, swatchColor: Color3, xOffset: number): (TextButton, UIStroke, TextLabel)
+		local btn = Instance.new("TextButton")
+		btn.Name = name
+		btn.Size = UDim2.fromOffset(152, 104)
+		btn.Position = UDim2.new(0.5, xOffset, 0, 88)
+		btn.BackgroundColor3 = Color3.fromRGB(46, 50, 68)
+		btn.BorderSizePixel = 0
+		btn.Text = ""
+		btn.AutoButtonColor = true
+		btn.Modal = true
+		btn.ZIndex = 10
+		btn.Parent = voteCard
+
+		local btnCorner = Instance.new("UICorner")
+		btnCorner.CornerRadius = UDim.new(0, 14)
+		btnCorner.Parent = btn
+
+		local btnStroke = Instance.new("UIStroke")
+		btnStroke.Color = Color3.fromRGB(90, 96, 120)
+		btnStroke.Thickness = 2
+		btnStroke.Parent = btn
+
+		local dot = Instance.new("Frame")
+		dot.Size = UDim2.fromOffset(30, 30)
+		dot.Position = UDim2.new(0.5, -15, 0, 12)
+		dot.BackgroundColor3 = swatchColor
+		dot.BorderSizePixel = 0
+		dot.ZIndex = 11
+		dot.Parent = btn
+
+		local dotCorner = Instance.new("UICorner")
+		dotCorner.CornerRadius = UDim.new(1, 0)
+		dotCorner.Parent = dot
+
+		local nameLbl = Instance.new("TextLabel")
+		nameLbl.Size = UDim2.new(1, -12, 0, 26)
+		nameLbl.Position = UDim2.new(0, 6, 0, 46)
+		nameLbl.BackgroundTransparency = 1
+		nameLbl.Text = labelText
+		nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		nameLbl.Font = Enum.Font.FredokaOne
+		nameLbl.TextSize = 22
+		nameLbl.ZIndex = 11
+		nameLbl.Parent = btn
+
+		local countLbl = Instance.new("TextLabel")
+		countLbl.Name = "CountLabel"
+		countLbl.Size = UDim2.new(1, -12, 0, 20)
+		countLbl.Position = UDim2.new(0, 6, 0, 74)
+		countLbl.BackgroundTransparency = 1
+		countLbl.Text = "0 votes"
+		countLbl.TextColor3 = Color3.fromRGB(215, 222, 238)
+		countLbl.Font = Enum.Font.GothamBold
+		countLbl.TextSize = 14
+		countLbl.ZIndex = 11
+		countLbl.Parent = btn
+
+		table.insert(connections, btn.Activated:Connect(function()
+			local remote = ReplicatedStorage:FindFirstChild(ShopConfig.VOTE_REMOTE_NAME)
+			if remote and remote:IsA("RemoteEvent") then
+				remote:FireServer(flavorId)
+			end
+		end))
+
+		return btn, btnStroke, countLbl
+	end
+
+	local mangoButton, mangoStroke, mangoCountLabel = createVoteButton(
+		"MangoVoteButton",
+		"mango",
+		"Mango",
+		Color3.fromRGB(255, 192, 58),
+		-160
+	)
+	local ubeButton, ubeStroke, ubeCountLabel = createVoteButton(
+		"UbeVoteButton",
+		"ube",
+		"Ube",
+		Color3.fromRGB(162, 108, 224),
+		8
+	)
+
 	-- Held scoop badge (bottom center)
 	local holdFrame = Instance.new("Frame")
 	holdFrame.Name = "HoldFrame"
@@ -480,10 +616,61 @@ function ShopHudController.init()
 		challengeDesc.Text = if typeof(descAttr) == "string" then descAttr else ""
 	end
 
+	local function refreshVote()
+		local isOver = ReplicatedStorage:GetAttribute("GameOver") == true
+		local isActive = ReplicatedStorage:GetAttribute("VoteActive") == true
+		local showVote = isActive and not isOver
+		voteFrame.Visible = showVote
+
+		if not showVote then
+			return
+		end
+
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		UserInputService.MouseIconEnabled = true
+
+		local timeAttr = ReplicatedStorage:GetAttribute("VoteTimeLeft")
+		local secs = if typeof(timeAttr) == "number" then math.max(0, math.floor(timeAttr)) else 0
+		voteTimerLabel.Text = string.format("%ds remaining  •  Tap to vote", secs)
+
+		local mangoAttr = ReplicatedStorage:GetAttribute("VoteMangoCount")
+		local ubeAttr = ReplicatedStorage:GetAttribute("VoteUbeCount")
+		local mangoCount = if typeof(mangoAttr) == "number" then math.max(0, math.floor(mangoAttr)) else 0
+		local ubeCount = if typeof(ubeAttr) == "number" then math.max(0, math.floor(ubeAttr)) else 0
+
+		mangoCountLabel.Text = string.format("%d vote%s", mangoCount, if mangoCount == 1 then "" else "s")
+		ubeCountLabel.Text = string.format("%d vote%s", ubeCount, if ubeCount == 1 then "" else "s")
+
+		local myVote = localPlayer:GetAttribute("MyVoteFlavor")
+		if myVote == "mango" then
+			mangoStroke.Color = Color3.fromRGB(255, 224, 100)
+			mangoStroke.Thickness = 3.5
+			mangoButton.BackgroundColor3 = Color3.fromRGB(72, 62, 42)
+			ubeStroke.Color = Color3.fromRGB(90, 96, 120)
+			ubeStroke.Thickness = 2
+			ubeButton.BackgroundColor3 = Color3.fromRGB(46, 50, 68)
+		elseif myVote == "ube" then
+			ubeStroke.Color = Color3.fromRGB(205, 160, 255)
+			ubeStroke.Thickness = 3.5
+			ubeButton.BackgroundColor3 = Color3.fromRGB(62, 46, 84)
+			mangoStroke.Color = Color3.fromRGB(90, 96, 120)
+			mangoStroke.Thickness = 2
+			mangoButton.BackgroundColor3 = Color3.fromRGB(46, 50, 68)
+		else
+			mangoStroke.Color = Color3.fromRGB(90, 96, 120)
+			mangoStroke.Thickness = 2
+			mangoButton.BackgroundColor3 = Color3.fromRGB(46, 50, 68)
+			ubeStroke.Color = Color3.fromRGB(90, 96, 120)
+			ubeStroke.Thickness = 2
+			ubeButton.BackgroundColor3 = Color3.fromRGB(46, 50, 68)
+		end
+	end
+
 	local function refreshGameOver()
 		local isOver = ReplicatedStorage:GetAttribute("GameOver") == true
 		gameOverFrame.Visible = isOver
 		refreshChallenge()
+		refreshVote()
 		if isOver then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 			UserInputService.MouseIconEnabled = true
@@ -580,6 +767,7 @@ function ShopHudController.init()
 	refreshDay()
 	refreshGameOver()
 	refreshChallenge()
+	refreshVote()
 	refreshProgression()
 
 	table.insert(connections, upgradeButton.Activated:Connect(onUpgradeClicked))
@@ -596,6 +784,11 @@ function ShopHudController.init()
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("ActiveChallengeName"):Connect(refreshChallenge))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("ActiveChallengeDescription"):Connect(refreshChallenge))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("ChallengeBannerSeq"):Connect(refreshChallenge))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("VoteActive"):Connect(refreshVote))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("VoteTimeLeft"):Connect(refreshVote))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("VoteMangoCount"):Connect(refreshVote))
+	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("VoteUbeCount"):Connect(refreshVote))
+	table.insert(connections, localPlayer:GetAttributeChangedSignal("MyVoteFlavor"):Connect(refreshVote))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOver"):Connect(refreshGameOver))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOverDay"):Connect(refreshGameOver))
 	table.insert(connections, ReplicatedStorage:GetAttributeChangedSignal("GameOverMoney"):Connect(refreshGameOver))

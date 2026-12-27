@@ -15,16 +15,19 @@ local TeamMoneyService = require(ServerScriptService:WaitForChild("TeamMoneyServ
 export type ResetCallback = () -> ()
 export type GameOverCallback = () -> ()
 export type DayStartedCallback = (dayNumber: number) -> ()
+export type BeforeDayStartCallback = (finishedDay: number, nextDay: number) -> boolean
 
 ----- Variables -----
 local currentDay: number = 1
 local timeLeft: number = ShopConfig.DAY_DURATION_SECONDS
 local gameOver: boolean = false
+local paused: boolean = false
 local statusSequence: number = 0
 local loopThread: thread? = nil
 local onResetHandler: ResetCallback? = nil
 local onGameOverHandler: GameOverCallback? = nil
 local onDayStartedHandler: DayStartedCallback? = nil
+local onBeforeDayStartHandler: BeforeDayStartCallback? = nil
 
 ----- Private Functions -----
 local function publishState()
@@ -45,6 +48,8 @@ local function resetToDayOne()
 	currentDay = 1
 	timeLeft = ShopConfig.DAY_DURATION_SECONDS
 	gameOver = false
+	paused = false
+	paused = false
 	ReplicatedStorage:SetAttribute("GameOverDay", 0)
 	ReplicatedStorage:SetAttribute("GameOverMoney", 0)
 	ReplicatedStorage:SetAttribute("GameOverBill", 0)
@@ -68,6 +73,10 @@ local function settleDayEnd()
 		timeLeft = ShopConfig.DAY_DURATION_SECONDS
 		publishState()
 		publishStatus("Day " .. tostring(finishedDay) .. " bill paid (-$" .. tostring(bill) .. ")!")
+		if onBeforeDayStartHandler and onBeforeDayStartHandler(finishedDay, currentDay) then
+			paused = true
+			return
+		end
 		if onDayStartedHandler then
 			onDayStartedHandler(currentDay)
 		end
@@ -96,7 +105,7 @@ local function runDayLoop()
 		local delta = now - lastTick
 		lastTick = now
 
-		if gameOver then
+		if gameOver or paused then
 			continue
 		end
 
@@ -128,6 +137,22 @@ end
 
 function DayService.setDayStartedHandler(handler: DayStartedCallback)
 	onDayStartedHandler = handler
+end
+
+function DayService.setBeforeDayStartHandler(handler: BeforeDayStartCallback)
+	onBeforeDayStartHandler = handler
+end
+
+function DayService.setPaused(isPaused: boolean)
+	paused = isPaused
+end
+
+function DayService.resumePendingDay()
+	paused = false
+	publishState()
+	if onDayStartedHandler then
+		onDayStartedHandler(currentDay)
+	end
 end
 
 function DayService.getCurrentDay(): number

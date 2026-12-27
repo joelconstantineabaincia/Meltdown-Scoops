@@ -36,6 +36,7 @@ local currentOrder: ShopConfig.FlavorId? = nil
 local serveConnection: RBXScriptConnection? = nil
 local respawnThread: thread? = nil
 local onServeHandler: ServeCallback? = nil
+local unlockedFlavorId: string? = nil
 local rng = Random.new()
 
 ----- Private Functions -----
@@ -147,6 +148,14 @@ function CustomerService.setServeHandler(handler: ServeCallback)
 	onServeHandler = handler
 end
 
+function CustomerService.setUnlockedFlavor(flavorId: string?)
+	if typeof(flavorId) == "string" and ShopConfig.getFlavorById(flavorId) then
+		unlockedFlavorId = flavorId
+	else
+		unlockedFlavorId = nil
+	end
+end
+
 function CustomerService.getCurrentOrder(): ShopConfig.FlavorId?
 	return currentOrder
 end
@@ -172,8 +181,14 @@ function CustomerService.spawnCustomer()
 	-- Face +Z toward the shop counter
 	local rootCf = CFrame.new(basePosition)
 
-	local flavors = ShopConfig.FLAVORS
-	local chosenFlavor = flavors[rng:NextInteger(1, #flavors)]
+	local availableFlavors: { ShopConfig.FlavorDefinition } = table.clone(ShopConfig.FLAVORS)
+	if unlockedFlavorId then
+		local extra = ShopConfig.getFlavorById(unlockedFlavorId)
+		if extra then
+			table.insert(availableFlavors, extra)
+		end
+	end
+	local chosenFlavor = availableFlavors[rng:NextInteger(1, #availableFlavors)]
 	local shirtColor = SHIRT_COLORS[rng:NextInteger(1, #SHIRT_COLORS)]
 	local skinColor = SKIN_COLORS[rng:NextInteger(1, #SKIN_COLORS)]
 	local pantsColor = Color3.fromRGB(58, 68, 92)

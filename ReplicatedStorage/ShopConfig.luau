@@ -3,7 +3,7 @@
 -- Shared constants and flavor definitions for Meltdown Scoops (Stage 1).
 -- Container: ReplicatedStorage
 
-export type FlavorId = "vanilla" | "chocolate" | "strawberry"
+export type FlavorId = "vanilla" | "chocolate" | "strawberry" | "mango" | "ube"
 
 export type FlavorDefinition = {
 	id: FlavorId,
@@ -29,8 +29,24 @@ local FLAVORS: { FlavorDefinition } = {
 	},
 }
 
+local UNLOCKABLE_FLAVORS: { FlavorDefinition } = {
+	{
+		id = "mango",
+		displayName = "Mango",
+		color = Color3.fromRGB(255, 192, 58),
+	},
+	{
+		id = "ube",
+		displayName = "Ube",
+		color = Color3.fromRGB(162, 108, 224),
+	},
+}
+
 local FLAVOR_BY_ID: { [string]: FlavorDefinition } = {}
 for _, flavor in FLAVORS do
+	FLAVOR_BY_ID[flavor.id] = flavor
+end
+for _, flavor in UNLOCKABLE_FLAVORS do
 	FLAVOR_BY_ID[flavor.id] = flavor
 end
 
@@ -64,7 +80,12 @@ local ShopConfig = {
 	BROKEN_FREEZER_MELT_MULTIPLIER = 0.5,
 	RUSH_HOUR_CUSTOMER_RESPAWN_DELAY = 0.5,
 	RUSH_HOUR_REWARD_PER_ORDER = 15,
+	VOTE_AFTER_DAY = 3,
+	VOTE_DURATION_SECONDS = 15,
+	VOTE_REMOTE_NAME = "VoteFlavorRequest",
+	VOTE_COOLDOWN = 0.2,
 	FLAVORS = FLAVORS,
+	UNLOCKABLE_FLAVORS = UNLOCKABLE_FLAVORS,
 }
 
 export type ChallengeDefinition = {

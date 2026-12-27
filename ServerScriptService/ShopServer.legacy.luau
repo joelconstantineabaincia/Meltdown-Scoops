@@ -18,11 +18,13 @@ local DayService = require(ServerScriptService:WaitForChild("DayService"))
 local PuddleService = require(ServerScriptService:WaitForChild("PuddleService"))
 local ProgressionService = require(ServerScriptService:WaitForChild("ProgressionService"))
 local ChallengeService = require(ServerScriptService:WaitForChild("ChallengeService"))
+local VoteService = require(ServerScriptService:WaitForChild("VoteService"))
 
 ----- Variables -----
 local lastPromptTime: { [Player]: number } = {}
 local lastTryAgainTime: { [Player]: number } = {}
 local lastUpgradeTime: { [Player]: number } = {}
+local lastVoteTime: { [Player]: number } = {}
 local messageSequence: { [Player]: number } = {}
 local characterConnections: { [Player]: RBXScriptConnection } = {}
 
@@ -45,7 +47,7 @@ local function setPlayerMessage(player: Player, message: string)
 end
 
 local function onServeTriggered(player: Player)
-	if DayService.isGameOver() or isRateLimited(player) then
+	if DayService.isGameOver() or VoteService.isVoteActive() or isRateLimited(player) then
 		return
 	end
 
@@ -83,6 +85,23 @@ local function onServeTriggered(player: Player)
 	end
 end
 
+local function onScoopTriggered(player: Player, flavorId: string)
+	if DayService.isGameOver() or VoteService.isVoteActive() or isRateLimited(player) then
+		return
+	end
+	if not ShopConfig.getFlavorById(flavorId) then
+		return
+	end
+	local meltBonus = ProgressionService.getMeltBonusSeconds(player)
+	local meltMultiplier = ChallengeService.getMeltTimeMultiplier()
+	local success = HeldScoopService.setScoop(player, flavorId, meltBonus, meltMultiplier)
+	if success then
+		local flavor = ShopConfig.getFlavorById(flavorId)
+		local name = if flavor then flavor.displayName else flavorId
+		setPlayerMessage(player, "Scooped " .. name)
+	end
+end
+
 local function connectTubPrompts()
 	local shop = Workspace:WaitForChild("IceCreamShop", 10)
 	if not shop then
@@ -102,17 +121,7 @@ local function connectTubPrompts()
 			local flavorIdAttr = if parent then parent:GetAttribute("FlavorId") else nil
 			if typeof(flavorIdAttr) == "string" and ShopConfig.getFlavorById(flavorIdAttr) then
 				descendant.Triggered:Connect(function(player: Player)
-					if DayService.isGameOver() or isRateLimited(player) then
-						return
-					end
-					local meltBonus = ProgressionService.getMeltBonusSeconds(player)
-					local meltMultiplier = ChallengeService.getMeltTimeMultiplier()
-					local success = HeldScoopService.setScoop(player, flavorIdAttr, meltBonus, meltMultiplier)
-					if success then
-						local flavor = ShopConfig.getFlavorById(flavorIdAttr)
-						local name = if flavor then flavor.displayName else flavorIdAttr
-						setPlayerMessage(player, "Scooped " .. name)
-					end
+					onScoopTriggered(player, flavorIdAttr)
 				end)
 			else
 				warn("[ShopServer] Tub prompt missing valid FlavorId attribute:", descendant:GetFullName())
@@ -144,11 +153,17 @@ local function onGameOver()
 	clearAllHeldScoops()
 	PuddleService.clearAllPuddles()
 	ChallengeService.clearChallenge()
+	VoteService.cancelVote()
+	VoteService.removeUnlockedFlavor()
+	CustomerService.setUnlockedFlavor(nil)
 end
 
 local function onDayReset()
 	PuddleService.clearAllPuddles()
 	ChallengeService.clearChallenge()
+	VoteService.cancelVote()
+	VoteService.removeUnlockedFlavor()
+	CustomerService.setUnlockedFlavor(nil)
 	for _, player in Players:GetPlayers() do
 		HeldScoopService.clearScoop(player)
 		setPlayerMessage(player, "Restarted at Day 1")
@@ -158,6 +173,27 @@ end
 
 local function onDayStarted(dayNumber: number)
 	ChallengeService.selectChallengeForDay(dayNumber)
+end
+
+local function onBeforeDayStart(finishedDay: number, _nextDay: number): boolean
+	if finishedDay == ShopConfig.VOTE_AFTER_DAY and not VoteService.getUnlockedFlavorId() then
+		clearAllHeldScoops()
+		ChallengeService.clearChallenge()
+		VoteService.startVote()
+		return true
+	end
+	return false
+end
+
+local function onVoteComplete(winnerFlavorId: string)
+	CustomerService.setUnlockedFlavor(winnerFlavorId)
+	VoteService.spawnUnlockedTub(winnerFlavorId, onScoopTriggered)
+	local flavor = ShopConfig.getFlavorById(winnerFlavorId)
+	local displayName = if flavor then flavor.displayName else winnerFlavorId
+	for _, player in Players:GetPlayers() do
+		setPlayerMessage(player, "Unlocked " .. displayName .. "!")
+	end
+	DayService.resumePendingDay()
 end
 
 local function connectPlayerRespawn(player: Player)
@@ -227,6 +263,36 @@ local function setupUpgradeRemote()
 	end)
 end
 
+local function setupVoteRemote()
+	local existing = ReplicatedStorage:FindFirstChild(ShopConfig.VOTE_REMOTE_NAME)
+	local remote: RemoteEvent
+	if existing and existing:IsA("RemoteEvent") then
+		remote = existing
+	else
+		remote = Instance.new("RemoteEvent")
+		remote.Name = ShopConfig.VOTE_REMOTE_NAME
+		remote.Parent = ReplicatedStorage
+	end
+
+	remote.OnServerEvent:Connect(function(player: Player, flavorId: unknown)
+		local now = os.clock()
+		local previous = lastVoteTime[player]
+		if previous and (now - previous) < ShopConfig.VOTE_COOLDOWN then
+			return
+		end
+		lastVoteTime[player] = now
+
+		if DayService.isGameOver() or not VoteService.isVoteActive() then
+			return
+		end
+		if typeof(flavorId) ~= "string" then
+			return
+		end
+
+		VoteService.castVote(player, flavorId)
+	end)
+end
+
 local function onPlayerJoined(player: Player)
 	connectPlayerRespawn(player)
 	task.spawn(ProgressionService.loadPlayer, player)
@@ -236,20 +302,24 @@ end
 TeamMoneyService.init()
 ProgressionService.init()
 ChallengeService.init()
+VoteService.init()
 HeldScoopService.setMeltedHandler(onScoopMelted)
 CustomerService.setServeHandler(onServeTriggered)
 DayService.setGameOverHandler(onGameOver)
 DayService.setResetHandler(onDayReset)
 DayService.setDayStartedHandler(onDayStarted)
+DayService.setBeforeDayStartHandler(onBeforeDayStart)
+VoteService.setVoteCompleteHandler(onVoteComplete)
 PuddleService.setSlipHandler(onPlayerSlipped)
 PuddleService.setMoppedHandler(onPuddleMopped)
 setupTryAgainRemote()
 setupUpgradeRemote()
+setupVoteRemote()
 connectTubPrompts()
 CustomerService.spawnCustomer()
 DayService.start()
 PuddleService.start(function()
-	return DayService.isGameOver()
+	return DayService.isGameOver() or VoteService.isVoteActive()
 end)
 
 Players.PlayerAdded:Connect(onPlayerJoined)
@@ -266,8 +336,10 @@ Players.PlayerRemoving:Connect(function(player: Player)
 	lastPromptTime[player] = nil
 	lastTryAgainTime[player] = nil
 	lastUpgradeTime[player] = nil
+	lastVoteTime[player] = nil
 	messageSequence[player] = nil
 	HeldScoopService.cleanupPlayer(player)
 	PuddleService.cleanupPlayer(player)
+	VoteService.cleanupPlayer(player)
 	ProgressionService.unloadPlayer(player)
 end)
